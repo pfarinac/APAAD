@@ -2,14 +2,22 @@
 
 
 
-//Queríamos saber qué estados o áreas tenían más registros en el periodo estudiado. 
-// Texas quedó primero con 4.265, seguido de Illinois con 3.215. 
-// Contamos registros de NOAA. 
-// Un mismo episodio meteorológico puede generar varios registros si afecta a distintas zonas
-const estados = db.eventos.aggregate([
-  { $group: { _id: "$localizacion.estado", eventos: { $sum: 1 } } },
-  { $sort: { eventos: -1, _id: 1 } },
-  { $limit: 5 }
+// Queríamos saber qué regiones son las más afectadas, no solo dónde hay más registros.
+// El Oeste tuvo 6.976 registros, pero 280 fallecidos y 3.467 millones de dólares en daños.
+// El Sur tuvo 25.790 registros, 155 fallecidos y 458 millones.
+// Los 2.944 registros sin región (áreas marinas y territorios) quedan fuera
+const regiones = db.eventos.aggregate([
+  { $match: { "localizacion.region": { $exists: true } } },
+  { $group: {
+      _id: "$localizacion.region",
+      eventos: { $sum: 1 },
+      fallecidos: { $sum: "$impacto.mortalidad" },
+      heridos: { $sum: "$impacto.heridos" },
+      danos_usd: { $sum: "$impacto.danos_usd" },
+      danos_altos: { $sum: { $cond: [
+        { $eq: ["$impacto.nivel_dano", "Alto"] }, 1, 0] } }
+  } },
+  { $sort: { danos_usd: -1 } }
 ]).toArray();
 
 // Comparamos dos medidas por mes. 
@@ -21,12 +29,14 @@ const meses = db.eventos.aggregate([
       eventos: { $sum: 1 },
       fallecidos: { $sum: "$impacto.mortalidad" }
   } },
-  { $sort: { "_id.anio": 1, "_id.mes": 1 } }
+  { $sort: { "_id.anio": 1, "_id.mes": 1 } },
+  { $project: { _id: 0, anio: "$_id.anio", mes: "$_id.mes",
+                eventos: 1, fallecidos: 1 } }
 ]).toArray();
 
 // El evento con más daños informados fue una inundación repentina en Hawái, con 1.010 millones de dólares. 
 // De ese total, 1.000 millones corresponden a propiedades y 10 millones a cultivos.
-//  La consulta ordena por el importe disponible en el fichero».
+//  La consulta ordena por el importe disponible en el fichero.
 const mayoresDanos = db.eventos.aggregate([
   { $match: { "impacto.danos_reportados": true,
               "impacto.danos_usd": { $gt: 0 } } },
@@ -35,8 +45,8 @@ const mayoresDanos = db.eventos.aggregate([
   { $project: {
       tipo: "$evento.tipo", estado: "$localizacion.estado",
       usd: "$impacto.danos_usd",
-      propiedad_usd: { $ifNull: ["$impacto.danos_propiedad_usd", null] },
-      cultivos_usd: { $ifNull: ["$impacto.danos_cultivos_usd", null] }
+      propiedad_usd: "$impacto.danos_propiedad_usd",
+      cultivos_usd: "$impacto.danos_cultivos_usd"
   } }
 ]).toArray();
 
@@ -54,13 +64,17 @@ const tornados = db.eventos.aggregate([
       fallecidos: { $sum: "$impacto.mortalidad" },
       heridos: { $sum: "$impacto.heridos" }
   } },
-  { $sort: { "_id.escala": 1, "_id.traspaso": 1 } }
+  { $sort: { "_id.escala": 1, "_id.traspaso": 1 } },
+  { $project: { _id: 0,
+      escala: "$_id.escala", traspaso: "$_id.traspaso",
+      registros: 1, fallecidos: 1, heridos: 1 } }
 ]).toArray();
 
-print(JSON.stringify({ estados, meses, mayoresDanos, tornados }, null, 2));
+print(JSON.stringify({ regiones, meses, mayoresDanos, tornados }, null, 2));
 
 
 // id en la salida: en las consultas con $group,
-//  _id es el nombre del grupo, como TEXAS o { anio: 2026, mes: 7 }. 
+//  _id es el nombre del grupo, como Oeste o { anio: 2026, mes: 7 }.
+// Cuando el _id es compuesto, el último $project lo aplana en campos para leer mejor la salida.
 // En el ranking de daños, cada fila sigue siendo un evento individual, 
 // así que _id es el identificador del evento, como 1317872 para la inundación de Hawái

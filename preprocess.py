@@ -1,4 +1,8 @@
+"""Práctica 2 APAAD (NOAA Storm Events).
 
+Tarea 1: análisis exploratorio, preprocesado y exportación a JSON para cargarlo en MongoDB (Tarea 2).
+El modelo opcional de la Tarea 4 está en modelo_tarea4.py.
+"""
 import argparse
 import json
 from pathlib import Path
@@ -10,17 +14,21 @@ import pandas as pd
 
 CARPETA = Path(__file__).resolve().parent
 DATASETS = CARPETA / "datasets"
+# Códigos de MAGNITUDE_TYPE que indican viento (ráfaga o sostenido, estimado o medido)
 TIPOS_MAGNITUD_VIENTO = ["EG", "ES", "MG", "MS"]
 
 
 # 0. Carga del CSV
 def leer_csv(carpeta):
-    # usamos tormEvents_details-ftp_v1.0_d2026_c20261119.csv
+    # usamos StormEvents_details-ftp_v1.0_d2026_c20261119.csv
     archivos = sorted(carpeta.glob("StormEvents_details-*.csv"))
     if not archivos:
         raise SystemExit(f"No hay CSV StormEvents_details-*.csv en {carpeta.resolve()}")
     print("Archivos NOAA:", ", ".join(archivo.name for archivo in archivos))
+    # Int64 (con mayúscula) es el entero de pandas que admite nulos.
+    # Los FIPS se leen como texto para no perder los ceros a la izquierda (01 no es 1).
     tipos = {"EVENT_ID": "Int64", "EPISODE_ID": "Int64", "STATE_FIPS": "string", "CZ_FIPS": "string"}
+    # Si hubiera varios CSV, se juntan en un único DataFrame
     return pd.concat(
         [pd.read_csv(archivo, dtype=tipos, low_memory=False) for archivo in archivos],
         ignore_index=True,
@@ -29,6 +37,8 @@ def leer_csv(carpeta):
 
 # 1. Análisis exploratorio
 def parsear_danos(valor):
+    # Pasa textos como "1.5K" o "2M" a dólares (K = miles, M = millones, B = miles de millones).
+    # Vacío -> NaN (no informado). "0.00K" -> 0 (cero informado). No es lo mismo.
     if pd.isna(valor):
         return np.nan
     s = str(valor).strip().upper()
@@ -43,6 +53,7 @@ def parsear_danos(valor):
         multiplicador, s = 1e6, s[:-1]
     elif s.endswith("B"):
         multiplicador, s = 1e9, s[:-1]
+    # Si el texto no es un número válido o sale negativo, lo tratamos como no informado
     try:
         importe = float(s) * multiplicador
         return importe if np.isfinite(importe) and importe >= 0 else np.nan
@@ -51,6 +62,8 @@ def parsear_danos(valor):
 
 
 def mostrar_extremos(nombre, serie):
+    # Método IQR: lo que queda fuera de [Q1 - 1,5·IQR, Q3 + 1,5·IQR] es un posible atípico.
+    # Solo los contamos; no se eliminan porque pueden ser eventos reales.
     valores = serie.dropna()
     if valores.empty:
         print(f"{nombre}: sin datos")
@@ -66,9 +79,11 @@ def mostrar_extremos(nombre, serie):
 
 def analizar_datos(df):
     print("\n=== 1. Análisis exploratorio ===")
+    # Quitamos las columnas de daños que calculamos nosotros para describir solo las 51 del CSV
     columnas_auxiliares = ["DANOS_PROPIEDAD_USD", "DANOS_CULTIVOS_USD", "DANOS_USD"]
     original = df.drop(columns=columnas_auxiliares)
     print(f"Filas: {len(original)} | Columnas del CSV: {len(original.columns)}")
+    # Tabla con el tipo de cada columna, sus nulos y el porcentaje que representan
     nulos = original.isna().sum()
     resumen = pd.DataFrame({
         "tipo": original.dtypes.astype(str),
@@ -77,6 +92,7 @@ def analizar_datos(df):
     })
     print(resumen.sort_values("nulos", ascending=False).to_string())
     print("\nPosibles valores extremos por rango intercuartílico")
+    # MAGNITUDE mezcla viento (nudos) y granizo (pulgadas), así que se analizan por separado
     tipo = df["EVENT_TYPE"].str.strip().str.upper()
     viento = df["MAGNITUDE_TYPE"].isin(TIPOS_MAGNITUD_VIENTO)
     granizo = tipo.isin(["HAIL", "MARINE HAIL"])
@@ -92,6 +108,7 @@ def preprocesar(df):
     print("\n=== 2. Limpieza y transformación ===")
 
     # Descartar ID/tipo ausente o ID repetido
+    # (EVENT_ID es la clave de cada registro y será el _id en MongoDB, así que no puede faltar ni repetirse)
     tipo = df["EVENT_TYPE"].astype("string").str.strip().str.upper()
     sin_clave = df["EVENT_ID"].isna() | tipo.fillna("").eq("")
     duplicados = df.loc[~sin_clave, "EVENT_ID"].duplicated().sum()
@@ -102,6 +119,7 @@ def preprocesar(df):
     # extraer el traspaso antes de retirar las columnas casi vacías.
     es_tornado = tipo.loc[df.index].eq("TORNADO")
     tiene_continuacion = df["TOR_OTHER_CZ_STATE"].astype("string").fillna("").str.strip().ne("")
+    # np.where anidado: si no es tornado -> "No aplica"; si es tornado -> "Sí" o "No" según la continuación
     df["TRASPASO"] = np.where(
         ~es_tornado, "No aplica",
         np.where(tiene_continuacion, "Sí", "No"),
@@ -114,35 +132,46 @@ def preprocesar(df):
     df = df.drop(columns=cols_eliminar)
 
     # Categoría especial para la fuente; los nulos de campos específicos se conservan.
+    # Un texto vacío cuenta como nulo, por eso se cambia "" por pd.NA antes de contar
     df["SOURCE"] = df["SOURCE"].astype("string").str.strip().replace("", pd.NA)
     print(f"Fuentes sustituidas por DESCONOCIDO: {df['SOURCE'].isna().sum()}")
     df["SOURCE"] = df["SOURCE"].fillna("Desconocido")
     victimas = ["DEATHS_DIRECT", "DEATHS_INDIRECT", "INJURIES_DIRECT", "INJURIES_INDIRECT"]
     print(f"Celdas de víctimas ausentes: {df[victimas].isna().sum().sum()}")
+    # Víctimas totales = directas + indirectas
     df["MORTALIDAD"] = df["DEATHS_DIRECT"] + df["DEATHS_INDIRECT"]
     df["HERIDOS"] = df["INJURIES_DIRECT"] + df["INJURIES_INDIRECT"]
+    # True si hay al menos un importe de daños; distingue un 0 informado de un dato ausente
     df["DANOS_REPORTADOS"] = df["DANOS_USD"].notna()
 
     # Limpieza de texto y recodificación de tipo de zona.
     for col_txt in ["EVENT_TYPE", "STATE", "CZ_NAME", "WFO", "SOURCE", "CZ_TYPE"]:
         df[col_txt] = df[col_txt].astype("string").str.strip().str.upper().replace("", pd.NA)
+    # r"\s+" es cualquier grupo de espacios, tabuladores o saltos de línea: se deja en un solo espacio
     df["EVENT_NARRATIVE"] = df["EVENT_NARRATIVE"].fillna(
         "").str.replace(r"\s+", " ", regex=True).str.strip()
+    # Algunos registros traen el tipo de zona como 5 en vez de Z
     df["CZ_TYPE"] = df["CZ_TYPE"].replace({"5": "Z"})
 
     # Agrupación de daños y tipos, escala ordinal y región del script original.
+    # pd.cut discretiza: (-1, 0] Sin daños, (0, 10.000] Bajo, (10.000, 250.000] Medio, más de 250.000 Alto.
+    # Si no hay importe, el nivel queda vacío.
     df["NIVEL_DANO"] = pd.cut(
         df["DANOS_USD"], bins=[-1, 0, 10_000, 250_000, np.inf],
         labels=["Sin daños", "Bajo", "Medio", "Alto"],
     )
     df["MACRO_EVENTO"] = df["EVENT_TYPE"].apply(agrupar_evento)
+    # Codificación ordinal de la escala EF. EFU (intensidad desconocida) no está en el mapa y queda vacío.
     mapa_ef = {"EF0": 0, "EF1": 1, "EF2": 2, "EF3": 3, "EF4": 4, "EF5": 5}
     df["ESCALA_EF_COD"] = df["TOR_F_SCALE"].map(mapa_ef)
+    # Los estados que no están en REGIONES (áreas marinas, territorios) quedan sin región
     df["REGION"] = df["STATE"].map(ESTADO_A_REGION)
+    # La unidad depende del fenómeno: nudos para viento y pulgadas para granizo
     df["UNIDAD_MAGNITUD"] = pd.Series(pd.NA, index=df.index, dtype="string")
     df.loc[df["MAGNITUDE_TYPE"].isin(TIPOS_MAGNITUD_VIENTO), "UNIDAD_MAGNITUD"] = "nudos"
     df.loc[df["EVENT_TYPE"].isin(["HAIL", "MARINE HAIL"]), "UNIDAD_MAGNITUD"] = "pulgadas"
 
+    # Cuántos de los dos importes (propiedad y cultivos) tiene cada registro: 0, 1 o 2
     componentes = df[["DANOS_PROPIEDAD_USD", "DANOS_CULTIVOS_USD"]].notna().sum(axis=1)
     print(f"Daños sin importe informado: {componentes.eq(0).sum()}")
     print(f"Daños con un solo componente informado: {componentes.eq(1).sum()}")
@@ -172,6 +201,7 @@ def agrupar_evento(ev):
     return "Otros"
 
 
+# Las cuatro regiones del censo de EE. UU.
 REGIONES = {
     "Noreste": ["CONNECTICUT", "MAINE", "MASSACHUSETTS", "NEW HAMPSHIRE", "NEW JERSEY",
                 "NEW YORK", "PENNSYLVANIA", "RHODE ISLAND", "VERMONT"],
@@ -183,22 +213,28 @@ REGIONES = {
     "Oeste": ["ALASKA", "ARIZONA", "CALIFORNIA", "COLORADO", "HAWAII", "IDAHO", "MONTANA",
               "NEVADA", "NEW MEXICO", "OREGON", "UTAH", "WASHINGTON", "WYOMING"],
 }
+# Diccionario inverso, estado -> región, para usarlo con map
 ESTADO_A_REGION = {e: r for r, estados in REGIONES.items() for e in estados}
 
 
 def preparar_fechas(df):
+    # Formato de NOAA, por ejemplo 15-JAN-26 11:00:00. Lo que no se pueda leer queda como NaT (errors="coerce")
     formato = "%d-%b-%y %H:%M:%S"
     inicio_local = pd.to_datetime(df["BEGIN_DATE_TIME"], format=formato, errors="coerce")
     fin_local = pd.to_datetime(df["END_DATE_TIME"], format=formato, errors="coerce")
     zona = df["CZ_TIMEZONE"].str.strip().str.upper()
     # NOAA indica el desfase en el código de la zona. GST10 corresponde a Guam (UTC+10).
+    # La expresión regular coge el número del final del código: EST-5 -> -5, CST-6 -> -6
     horas = zona.str.extract(r"([+-]\d{1,2})$", expand=False).replace({None: pd.NA})
     horas = pd.to_numeric(horas.mask(zona.eq("GST10"), 10), errors="coerce")
     desfase = pd.to_timedelta(horas, unit="h")
+    # Hora UTC = hora local - desfase. Ej.: 11:00 en EST-5 son 16:00 UTC
     df["INICIO_UTC"] = (inicio_local - desfase).dt.tz_localize("UTC")
     df["FIN_UTC"] = (fin_local - desfase).dt.tz_localize("UTC")
+    # Año y mes con la hora local, para que los recuentos mensuales coincidan con los del CSV
     df["ANIO"] = inicio_local.dt.year
     df["MES"] = inicio_local.dt.month
+    # Duración en minutos; si sale negativa (fin antes que inicio) se deja vacía
     minutos = (fin_local - inicio_local).dt.total_seconds() / 60
     df["DURACION_MIN"] = minutos.where(minutos >= 0)
     df["ZONA_NOAA"] = zona
@@ -209,11 +245,14 @@ def preparar_fechas(df):
 
 # 4. Exportación a MongoDB
 def fecha_json(fecha):
+    # {"$date": ...} es JSON extendido: mongoimport lo guarda como fecha BSON y no como texto
     return {"$date": fecha.strftime("%Y-%m-%dT%H:%M:%SZ")} if pd.notna(fecha) else None
 
 
 def documento(row):
     # Se conserva un documento por evento y los cuatro bloques de Diego.
+    # A partir de aquí solo añadimos un campo si tiene valor (pd.notna),
+    # así los nulos no aparecen en MongoDB y el documento solo tiene lo que se sabe del evento.
     doc = {
         "_id": int(row.EVENT_ID),
         "episode_id": None if pd.isna(row.EPISODE_ID) else int(row.EPISODE_ID),
@@ -250,6 +289,7 @@ def documento(row):
     if pd.notna(row.CZ_FIPS):
         localizacion["cz_fips"] = str(row.CZ_FIPS).strip().zfill(3)
     if pd.notna(row.BEGIN_LAT) and pd.notna(row.BEGIN_LON):
+        # Punto GeoJSON: el orden es [longitud, latitud], al revés de lo habitual
         if -90 <= row.BEGIN_LAT <= 90 and -180 <= row.BEGIN_LON <= 180:
             localizacion["coordenadas"] = {
                 "type": "Point",
@@ -277,6 +317,7 @@ def documento(row):
         impacto["mortalidad"] = int(row.MORTALIDAD)
     if pd.notna(row.HERIDOS):
         impacto["heridos"] = int(row.HERIDOS)
+    # Si no hay ningún importe, se omiten los daños y el nivel (no ponemos un 0 falso)
     if row.DANOS_REPORTADOS:
         impacto["danos_usd"] = float(row.DANOS_USD)
         if pd.notna(row.DANOS_PROPIEDAD_USD):
@@ -292,98 +333,12 @@ def exportar(df, destino):
     with TemporaryDirectory(dir=destino.parent) as carpeta_temporal:
         temporal = Path(carpeta_temporal) / destino.name
         with temporal.open("w", encoding="utf-8") as salida:
+            # Un documento por línea (JSON Lines): mongoimport lo lee sin --jsonArray
             for row in df.itertuples(index=False):
                 texto = json.dumps(documento(row), ensure_ascii=False, allow_nan=False, separators=(",", ":"))
                 salida.write(texto + "\n")
         temporal.replace(destino)
     print(f"\n=== 3. Exportación ===\n{len(df)} documentos en {destino.name}")
-
-
-# Tarea 4. Modelo opcional a partir de MongoDB
-def evaluar_clasificador(modelo, entradas, etiquetas):
-    from sklearn.metrics import (
-        accuracy_score, average_precision_score, confusion_matrix,
-        f1_score, precision_score, recall_score,
-    )
-
-    predicciones = modelo.predict(entradas)
-    puntuaciones = modelo.predict_proba(entradas)[:, 1]
-    return {
-        "exactitud": float(accuracy_score(etiquetas, predicciones)),
-        "precision": float(precision_score(etiquetas, predicciones, zero_division=0)),
-        "sensibilidad": float(recall_score(etiquetas, predicciones, zero_division=0)),
-        "f1": float(f1_score(etiquetas, predicciones, zero_division=0)),
-        "precision_promedio_ap": float(average_precision_score(etiquetas, puntuaciones)),
-        "matriz_confusion": confusion_matrix(etiquetas, predicciones, labels=[0, 1]).tolist(),
-    }
-
-
-def entrenar_modelo(uri, salida):
-    """Tarea 4: clasifica daños altos a partir de eventos almacenados en MongoDB."""
-    from joblib import dump
-    from pymongo import MongoClient
-    from sklearn.dummy import DummyClassifier
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.pipeline import make_pipeline
-    from sklearn.preprocessing import OneHotEncoder
-
-    variables = ["evento.tipo", "localizacion.estado", "localizacion.cz_type"]
-    umbral = 250_000
-    periodo = {"tiempo.anio": 2026, "tiempo.mes": {"$gte": 1, "$lte": 8}}
-    filtro = {
-        **periodo,
-        "impacto.danos_propiedad_usd": {"$type": "number"},
-        "impacto.danos_cultivos_usd": {"$type": "number"},
-    }
-    campos = dict.fromkeys(variables + ["tiempo.mes", "episode_id", "impacto.danos_usd"], 1)
-    campos["_id"] = 0
-
-    with MongoClient(uri, serverSelectionTimeoutMS=5000) as cliente:
-        eventos = cliente.get_default_database(default="noaa_p2").eventos
-        nombre_coleccion = eventos.full_name
-        total_periodo = eventos.count_documents(periodo)
-        datos = pd.json_normalize(list(eventos.find(filtro, campos).sort("_id", 1)))
-
-    if datos.empty:
-        raise SystemExit("No hay datos de enero a agosto de 2026 con ambos importes. Carga MongoDB primero.")
-
-    # El importe solo define la etiqueta y queda fuera de las variables del modelo.
-    datos["dano_alto"] = datos["impacto.danos_usd"].gt(umbral)
-    prueba = datos.loc[datos["tiempo.mes"].ge(6)]
-    candidatos_entreno = datos.loc[datos["tiempo.mes"].le(5)]
-    episodios_prueba = prueba["episode_id"].dropna().unique()
-    comunes = candidatos_entreno["episode_id"].isin(episodios_prueba)
-    entreno = candidatos_entreno.loc[~comunes]
-
-    y_entreno = entreno["dano_alto"].astype(int)
-    y_prueba = prueba["dano_alto"].astype(int)
-    if y_entreno.nunique() != 2 or y_prueba.nunique() != 2:
-        raise SystemExit("El entrenamiento y la prueba necesitan ejemplos de las dos clases.")
-
-    x_entreno, x_prueba = entreno[variables], prueba[variables]
-    modelo = make_pipeline(
-        OneHotEncoder(handle_unknown="ignore"),
-        LogisticRegression(class_weight="balanced", max_iter=1000),
-    )
-    referencia = DummyClassifier(strategy="most_frequent")
-    modelo.fit(x_entreno, y_entreno)
-    referencia.fit(x_entreno, y_entreno)
-
-    resultados = {
-        "origen": f"MongoDB {nombre_coleccion}",
-        "daño_alto_si_supera_usd": umbral,
-        "variables": variables,
-        "filas_periodo": total_periodo,
-        "filas_con_ambos_importes": len(datos),
-        "filas_excluidas_por_cobertura": total_periodo - len(datos),
-        "filas_entrenamiento_excluidas_por_episodio_compartido": int(comunes.sum()),
-        "entrenamiento_enero_mayo": {"filas": len(entreno), "positivos": int(y_entreno.sum())},
-        "prueba_junio_agosto": {"filas": len(prueba), "positivos": int(y_prueba.sum())},
-        "referencia_clase_mayoritaria": evaluar_clasificador(referencia, x_prueba, y_prueba),
-        "regresion_logistica_balanceada": evaluar_clasificador(modelo, x_prueba, y_prueba),
-    }
-    dump({"modelo": modelo, "variables": variables, "umbral_dano_usd": umbral}, salida, compress=3)
-    print(json.dumps(resultados, ensure_ascii=False, indent=2, allow_nan=False))
 
 
 def main():
@@ -393,16 +348,12 @@ def main():
         help="Carpeta de CSV de NOAA (por defecto, datasets junto al script).",
     )
     parser.add_argument("--salida", type=Path, default=CARPETA / "noaa_storm_events.json")
-    parser.add_argument("--entrenar", action="store_true", help="Ejecutar la Tarea 4 desde MongoDB.")
-    parser.add_argument("--mongo-uri", default="mongodb://127.0.0.1:27027/noaa_p2")
-    parser.add_argument("--modelo-salida", type=Path, default=CARPETA / "modelo_danos.joblib")
     args = parser.parse_args()
-    if args.entrenar:
-        entrenar_modelo(args.mongo_uri, args.modelo_salida)
-        return
+    # Tarea 1 completa: leer, analizar, preprocesar y exportar el JSON
     df = leer_csv(args.datasets)
     df["DANOS_PROPIEDAD_USD"] = df["DAMAGE_PROPERTY"].apply(parsear_danos)
     df["DANOS_CULTIVOS_USD"] = df["DAMAGE_CROPS"].apply(parsear_danos)
+    # min_count=1: si falta un importe se suma el otro; si faltan los dos, el total queda vacío (no 0)
     df["DANOS_USD"] = df[["DANOS_PROPIEDAD_USD", "DANOS_CULTIVOS_USD"]].sum(axis=1, min_count=1)
     analizar_datos(df)
     exportar(preprocesar(df), args.salida)
