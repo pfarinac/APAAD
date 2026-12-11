@@ -7,7 +7,7 @@ from pathlib import Path
 from pymongo import MongoClient
 
 
-CARPETA = Path(__file__).resolve().parent
+RESULTADOS = Path(__file__).resolve().parent.parent / "resultados"
 
 
 def cargar(uri, fichero):
@@ -42,7 +42,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     # 27027: puerto de mongo_p2.sh (27017 en un MongoDB normal)
     parser.add_argument("--mongo-uri", default="mongodb://127.0.0.1:27027/noaa_p2")
-    parser.add_argument("--json", type=Path, default=CARPETA / "noaa_storm_events.json")
+    parser.add_argument("--json", type=Path, default=RESULTADOS / "noaa_storm_events.json")
     parser.add_argument("--solo-verificar", action="store_true", help="No carga, solo comprueba la colección.")
     args = parser.parse_args()
     if not args.solo_verificar:

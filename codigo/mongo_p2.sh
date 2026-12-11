@@ -4,10 +4,10 @@ set -euo pipefail
 
 proyecto="$(cd "$(dirname "$0")" && pwd -P)"
 datos="$proyecto/.mongodb"
-json="$proyecto/noaa_storm_events.json"
+json="$proyecto/../resultados/noaa_storm_events.json"
 puerto="${APAAD_MONGO_PORT:-27027}"
 uri="mongodb://127.0.0.1:$puerto/noaa_p2"
-mongo_local="$proyecto/../practica_appad/mongodb"
+mongo_local="$proyecto/../../practica_appad/mongodb"
 mongod="${MONGOD:-$(command -v mongod || printf '%s' "$mongo_local/mongodb-macos-aarch64--8.0.38/bin/mongod")}"
 mongosh="${MONGOSH:-$(command -v mongosh || printf '%s' "$mongo_local/mongosh-2.14.3-darwin-arm64/bin/mongosh")}"
 mongoimport="${MONGOIMPORT:-$(command -v mongoimport || printf '%s' "$mongo_local/mongodb-database-tools-macos-arm64-100.20.1/bin/mongoimport")}"

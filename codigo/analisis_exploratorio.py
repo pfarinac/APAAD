@@ -6,8 +6,10 @@ import numpy as np
 import pandas as pd
 
 
-CARPETA = Path(__file__).resolve().parent
-DATASETS = CARPETA / "datasets"
+# El código está en codigo/; el CSV va en datasets/ y las salidas en resultados/
+RAIZ = Path(__file__).resolve().parent.parent
+DATASETS = RAIZ / "datasets"
+RESULTADOS = RAIZ / "resultados"
 # Códigos de MAGNITUDE_TYPE de viento
 TIPOS_MAGNITUD_VIENTO = ["EG", "ES", "MG", "MS"]
 
@@ -104,7 +106,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--datasets", type=Path, default=DATASETS,
-        help="Carpeta de CSV de NOAA (por defecto, datasets junto al script).",
+        help="Carpeta de CSV de NOAA (por defecto, datasets/).",
     )
     args = parser.parse_args()
     analizar_datos(cargar_datos(args.datasets))

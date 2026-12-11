@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 
-CARPETA = Path(__file__).resolve().parent
+RESULTADOS = Path(__file__).resolve().parent.parent / "resultados"
 
 
 # Tarea 4. Modelo opcional a partir de MongoDB
@@ -120,7 +120,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     # 27027: puerto de mongo_p2.sh (27017 en un MongoDB normal)
     parser.add_argument("--mongo-uri", default="mongodb://127.0.0.1:27027/noaa_p2")
-    parser.add_argument("--modelo-salida", type=Path, default=CARPETA / "modelo_danos.joblib")
+    parser.add_argument("--modelo-salida", type=Path, default=RESULTADOS / "modelo_danos.joblib")
     args = parser.parse_args()
     entrenar_modelo(args.mongo_uri, args.modelo_salida)
 

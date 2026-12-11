@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 
-from analisis_exploratorio import CARPETA, DATASETS, TIPOS_MAGNITUD_VIENTO, cargar_datos
+from analisis_exploratorio import DATASETS, RESULTADOS, TIPOS_MAGNITUD_VIENTO, cargar_datos
 
 
 # 2. Tratamiento de faltantes y transformaciones
@@ -239,9 +239,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--datasets", type=Path, default=DATASETS,
-        help="Carpeta de CSV de NOAA (por defecto, datasets junto al script).",
+        help="Carpeta de CSV de NOAA (por defecto, datasets/).",
     )
-    parser.add_argument("--salida", type=Path, default=CARPETA / "noaa_storm_events.json")
+    parser.add_argument("--salida", type=Path, default=RESULTADOS / "noaa_storm_events.json")
     args = parser.parse_args()
     exportar(preprocesar(cargar_datos(args.datasets)), args.salida)
 

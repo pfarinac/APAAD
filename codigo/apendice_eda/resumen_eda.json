@@ -1,0 +1,215 @@
+{
+ "columnas_con_nulos": 24,
+ "columnas_mas_90": 9,
+ "macro": {
+  "Convectivo y Viento": 34968,
+  "Térmico, Sequía e Incendios": 10006,
+  "Invernal y Frío": 8663,
+  "Inundación y Lluvia": 5945,
+  "Marino y Costero": 2681,
+  "Otros": 888
+ },
+ "top_tipos": {
+  "THUNDERSTORM WIND": 22419,
+  "HAIL": 7512,
+  "DROUGHT": 5535,
+  "FLASH FLOOD": 4339,
+  "HIGH WIND": 2878
+ },
+ "n_tipos": 50,
+ "nivel_dano": {
+  "Sin daños": 36368,
+  "Sin informar": 13816,
+  "Bajo": 10035,
+  "Medio": 2467,
+  "Alto": 465
+ },
+ "danos_media": 133472.76781189826,
+ "danos_mediana": 0.0,
+ "danos_pos_mediana": 3000.0,
+ "danos_max": 1010000000.0,
+ "pct_alto_sobre_informados": 0.9425357251444209,
+ "viento_desc": {
+  "count": 28449.0,
+  "mean": 52.48,
+  "std": 8.07,
+  "min": 3.0,
+  "25%": 50.0,
+  "50%": 52.0,
+  "75%": 56.0,
+  "max": 123.0
+ },
+ "granizo_desc": {
+  "count": 7532.0,
+  "mean": 1.34,
+  "std": 0.57,
+  "min": 0.25,
+  "25%": 1.0,
+  "50%": 1.0,
+  "75%": 1.75,
+  "max": 6.6
+ },
+ "duracion_mediana": 4.0,
+ "duracion_max_dias": 30.999305555555555,
+ "corr": {
+  "fallecidos": {
+   "fallecidos": 1.0,
+   "heridos": 0.22,
+   "daños_prop": -0.02,
+   "daños_cult": 0.01,
+   "magnitud": 0.0,
+   "duración": 0.04,
+   "escala_EF": 0.14,
+   "latitud": -0.02,
+   "longitud": -0.01
+  },
+  "heridos": {
+   "fallecidos": 0.22,
+   "heridos": 1.0,
+   "daños_prop": 0.04,
+   "daños_cult": 0.03,
+   "magnitud": 0.04,
+   "duración": -0.0,
+   "escala_EF": 0.27,
+   "latitud": -0.01,
+   "longitud": 0.0
+  },
+  "daños_prop": {
+   "fallecidos": -0.02,
+   "heridos": 0.04,
+   "daños_prop": 1.0,
+   "daños_cult": 0.05,
+   "magnitud": 0.11,
+   "duración": -0.32,
+   "escala_EF": 0.1,
+   "latitud": -0.08,
+   "longitud": 0.34
+  },
+  "daños_cult": {
+   "fallecidos": 0.01,
+   "heridos": 0.03,
+   "daños_prop": 0.05,
+   "daños_cult": 1.0,
+   "magnitud": -0.01,
+   "duración": 0.02,
+   "escala_EF": -0.02,
+   "latitud": -0.02,
+   "longitud": 0.0
+  },
+  "magnitud": {
+   "fallecidos": 0.0,
+   "heridos": 0.04,
+   "daños_prop": 0.11,
+   "daños_cult": -0.01,
+   "magnitud": 1.0,
+   "duración": 0.1,
+   "escala_EF": NaN,
+   "latitud": 0.07,
+   "longitud": -0.03
+  },
+  "duración": {
+   "fallecidos": 0.04,
+   "heridos": -0.0,
+   "daños_prop": -0.32,
+   "daños_cult": 0.02,
+   "magnitud": 0.1,
+   "duración": 1.0,
+   "escala_EF": 0.38,
+   "latitud": 0.06,
+   "longitud": -0.11
+  },
+  "escala_EF": {
+   "fallecidos": 0.14,
+   "heridos": 0.27,
+   "daños_prop": 0.1,
+   "daños_cult": -0.02,
+   "magnitud": NaN,
+   "duración": 0.38,
+   "escala_EF": 1.0,
+   "latitud": 0.07,
+   "longitud": -0.08
+  },
+  "latitud": {
+   "fallecidos": -0.02,
+   "heridos": -0.01,
+   "daños_prop": -0.08,
+   "daños_cult": -0.02,
+   "magnitud": 0.07,
+   "duración": 0.06,
+   "escala_EF": 0.07,
+   "latitud": 1.0,
+   "longitud": -0.01
+  },
+  "longitud": {
+   "fallecidos": -0.01,
+   "heridos": 0.0,
+   "daños_prop": 0.34,
+   "daños_cult": 0.0,
+   "magnitud": -0.03,
+   "duración": -0.11,
+   "escala_EF": -0.08,
+   "latitud": -0.01,
+   "longitud": 1.0
+  }
+ },
+ "hora_pico": 0,
+ "hora_min": 2,
+ "describe": {
+  "count": {
+   "fallecidos": 63151.0,
+   "heridos": 63151.0,
+   "daños_prop": 48483.0,
+   "magnitud": 35981.0,
+   "duración": 63151.0
+  },
+  "mean": {
+   "fallecidos": 0.01,
+   "heridos": 0.03,
+   "daños_prop": 132483.86,
+   "magnitud": 41.77,
+   "duración": 3709.93
+  },
+  "std": {
+   "fallecidos": 0.14,
+   "heridos": 1.79,
+   "daños_prop": 6426338.81,
+   "magnitud": 22.01,
+   "duración": 11143.8
+  },
+  "min": {
+   "fallecidos": 0.0,
+   "heridos": 0.0,
+   "daños_prop": 0.0,
+   "magnitud": 0.25,
+   "duración": 0.0
+  },
+  "25%": {
+   "fallecidos": 0.0,
+   "heridos": 0.0,
+   "daños_prop": 0.0,
+   "magnitud": 37.0,
+   "duración": 0.0
+  },
+  "50%": {
+   "fallecidos": 0.0,
+   "heridos": 0.0,
+   "daños_prop": 0.0,
+   "magnitud": 50.0,
+   "duración": 4.0
+  },
+  "75%": {
+   "fallecidos": 0.0,
+   "heridos": 0.0,
+   "daños_prop": 500.0,
+   "magnitud": 54.0,
+   "duración": 540.0
+  },
+  "max": {
+   "fallecidos": 9.0,
+   "heridos": 322.0,
+   "daños_prop": 1000000000.0,
+   "magnitud": 123.0,
+   "duración": 44639.0
+  }
+ }
+}
