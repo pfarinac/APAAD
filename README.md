@@ -99,7 +99,7 @@ bash mongo_p2.sh iniciar
 bash mongo_p2.sh cargar 2>&1 | tee verificacion_mongodb.txt
 ```
 
-Si los ejecutables no están en el PATH, se indican con `MONGOD=...`, `MONGOSH=...` y `MONGOIMPORT=...` delante del comando (ver `instrucciones.md`). `mongo_p2.sh` comprueba que el servidor sea el suyo, así que no funciona con un MongoDB instalado como servicio. En ese caso, usa mongoimport directamente.
+Si los ejecutables no están en el PATH, se indican con `MONGOD=...`, `MONGOSH=...` y `MONGOIMPORT=...` delante del comando. `mongo_p2.sh` comprueba que el servidor sea el suyo, así que no funciona con un MongoDB instalado como servicio. En ese caso, usa mongoimport directamente.
 
 También se puede importar desde **MongoDB Compass**: conectar al servidor, crear la base `noaa_p2` con la colección `eventos` y, dentro de la colección, usar Add Data → Import JSON or CSV file con `noaa_storm_events.json`. Compass reconoce el formato de un documento por línea y convierte los `$date` en fechas (probado: 63.151 documentos y las mismas consultas).
 
