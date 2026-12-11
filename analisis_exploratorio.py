@@ -1,9 +1,4 @@
-"""Práctica 2 APAAD (NOAA Storm Events). Tarea 1, primera parte: análisis exploratorio.
-
-Lee el CSV de NOAA y muestra su tamaño, el tipo y los nulos de cada columna y los posibles
-valores extremos por rango intercuartílico. Las funciones de lectura las reutilizan
-preprocess.py y apendice_eda/eda_figuras.py.
-"""
+"""Práctica 2 APAAD (NOAA Storm Events). Tarea 1: análisis exploratorio del CSV."""
 import argparse
 from pathlib import Path
 
@@ -13,7 +8,7 @@ import pandas as pd
 
 CARPETA = Path(__file__).resolve().parent
 DATASETS = CARPETA / "datasets"
-# Códigos de MAGNITUDE_TYPE que indican viento (ráfaga o sostenido, estimado o medido)
+# Códigos de MAGNITUDE_TYPE de viento
 TIPOS_MAGNITUD_VIENTO = ["EG", "ES", "MG", "MS"]
 
 
@@ -24,20 +19,17 @@ def leer_csv(carpeta):
     if not archivos:
         raise SystemExit(f"No hay CSV StormEvents_details-*.csv en {carpeta.resolve()}")
     print("Archivos NOAA:", ", ".join(archivo.name for archivo in archivos))
-    # Int64 (con mayúscula) es el entero de pandas que admite nulos.
-    # Los FIPS se leen como texto para no perder los ceros a la izquierda (01 no es 1).
+    # FIPS como texto para no perder los ceros a la izquierda
     tipos = {"EVENT_ID": "Int64", "EPISODE_ID": "Int64", "STATE_FIPS": "string", "CZ_FIPS": "string"}
-    # Si hubiera varios CSV, se juntan en un único DataFrame
     return pd.concat(
         [pd.read_csv(archivo, dtype=tipos, low_memory=False) for archivo in archivos],
         ignore_index=True,
     )
 
 
-# Conversión de los daños a dólares
+# Función auxiliar para parsear daños (K, M, B) a dólares
 def parsear_danos(valor):
-    # Pasa textos como "1.5K" o "2M" a dólares (K = miles, M = millones, B = miles de millones).
-    # Vacío -> NaN (no informado). "0.00K" -> 0 (cero informado). No es lo mismo.
+    # Vacío -> NaN (no informado); 0.00K -> 0 (cero informado)
     if pd.isna(valor):
         return np.nan
     s = str(valor).strip().upper()
@@ -52,7 +44,6 @@ def parsear_danos(valor):
         multiplicador, s = 1e6, s[:-1]
     elif s.endswith("B"):
         multiplicador, s = 1e9, s[:-1]
-    # Si el texto no es un número válido o sale negativo, lo tratamos como no informado
     try:
         importe = float(s) * multiplicador
         return importe if np.isfinite(importe) and importe >= 0 else np.nan
@@ -61,19 +52,17 @@ def parsear_danos(valor):
 
 
 def cargar_datos(carpeta):
-    # Lee el CSV y añade los daños en dólares (propiedad, cultivos y total)
     df = leer_csv(carpeta)
     df["DANOS_PROPIEDAD_USD"] = df["DAMAGE_PROPERTY"].apply(parsear_danos)
     df["DANOS_CULTIVOS_USD"] = df["DAMAGE_CROPS"].apply(parsear_danos)
-    # min_count=1: si falta un importe se suma el otro; si faltan los dos, el total queda vacío (no 0)
+    # min_count=1: si faltan los dos importes el total queda vacío
     df["DANOS_USD"] = df[["DANOS_PROPIEDAD_USD", "DANOS_CULTIVOS_USD"]].sum(axis=1, min_count=1)
     return df
 
 
-# Análisis exploratorio
+# 1. Análisis exploratorio
 def mostrar_extremos(nombre, serie):
-    # Método IQR: lo que queda fuera de [Q1 - 1,5·IQR, Q3 + 1,5·IQR] es un posible atípico.
-    # Solo los contamos; no se eliminan porque pueden ser eventos reales.
+    # Detección de outliers mediante rango intercuartílico (IQR)
     valores = serie.dropna()
     if valores.empty:
         print(f"{nombre}: sin datos")
@@ -89,11 +78,9 @@ def mostrar_extremos(nombre, serie):
 
 def analizar_datos(df):
     print("\n=== 1. Análisis exploratorio ===")
-    # Quitamos las columnas de daños que calculamos nosotros para describir solo las 51 del CSV
     columnas_auxiliares = ["DANOS_PROPIEDAD_USD", "DANOS_CULTIVOS_USD", "DANOS_USD"]
     original = df.drop(columns=columnas_auxiliares)
     print(f"Filas: {len(original)} | Columnas del CSV: {len(original.columns)}")
-    # Tabla con el tipo de cada columna, sus nulos y el porcentaje que representan
     nulos = original.isna().sum()
     resumen = pd.DataFrame({
         "tipo": original.dtypes.astype(str),
@@ -102,7 +89,7 @@ def analizar_datos(df):
     })
     print(resumen.sort_values("nulos", ascending=False).to_string())
     print("\nPosibles valores extremos por rango intercuartílico")
-    # MAGNITUDE mezcla viento (nudos) y granizo (pulgadas), así que se analizan por separado
+    # MAGNITUDE mezcla viento (nudos) y granizo (pulgadas)
     tipo = df["EVENT_TYPE"].str.strip().str.upper()
     viento = df["MAGNITUDE_TYPE"].isin(TIPOS_MAGNITUD_VIENTO)
     granizo = tipo.isin(["HAIL", "MARINE HAIL"])

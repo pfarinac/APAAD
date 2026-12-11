@@ -1,17 +1,14 @@
-# Apéndice: estudio exploratorio de los datos (EDA) de NOAA Storm Events 2026.
-# Genera las figuras PNG del apéndice y un resumen con las cifras que se citan en el texto.
-# Uso: python eda_figuras.py --datasets <carpeta con el CSV> --salida <carpeta de figuras>
+# Apéndice A: figuras del estudio exploratorio (EDA)
 import argparse, json, sys
 from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
-matplotlib.use("Agg")  # sin ventana: solo guardamos los PNG
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# Reutilizamos las funciones de analisis_exploratorio.py y preprocess.py para que las cifras coincidan con la memoria.
-# Esos scripts están en la carpeta de arriba (este script va aparte, en apendice_eda/)
+# Reutiliza las funciones de los scripts de la carpeta de arriba
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import analisis_exploratorio as ae
 import preprocess as pp
@@ -29,11 +26,10 @@ def guardar(nombre):
     plt.savefig(args.salida / nombre, dpi=150)
     plt.close()
 
-# Datos en bruto (antes de limpiar) y datos ya preprocesados.
 crudo = ae.cargar_datos(args.datasets)
 df = pp.preprocesar(crudo.copy())
 
-# A1. Porcentaje de nulos por columna (solo las que tienen alguno).
+# A1. Porcentaje de nulos por columna
 nulos = (100 * crudo.drop(columns=["DANOS_PROPIEDAD_USD", "DANOS_CULTIVOS_USD", "DANOS_USD"]).isna().mean())
 nulos = nulos[nulos > 0].sort_values()
 plt.figure(figsize=(7, 6))
@@ -47,7 +43,7 @@ guardar("A1_nulos_por_columna.png")
 resumen["columnas_con_nulos"] = int(len(nulos))
 resumen["columnas_mas_90"] = int((nulos > 90).sum())
 
-# A2. Balance de clases: eventos por macrocategoría y top 15 de tipos.
+# A2. Balance de clases
 fig, ax = plt.subplots(1, 2, figsize=(11, 4.5))
 macro = df["MACRO_EVENTO"].value_counts()
 ax[0].barh(macro.index[::-1], macro.values[::-1], color="#2980b9")
@@ -62,7 +58,7 @@ resumen["macro"] = macro.to_dict()
 resumen["top_tipos"] = tipos.head(5).to_dict()
 resumen["n_tipos"] = int(df["EVENT_TYPE"].nunique())
 
-# A3. Distribución de daños: muy asimétrica, por eso se usa escala logarítmica.
+# A3. Distribución de daños (escala logarítmica)
 danos = df["DANOS_USD"].dropna()
 positivos = danos[danos > 0]
 fig, ax = plt.subplots(1, 2, figsize=(11, 4))
@@ -83,7 +79,7 @@ resumen["danos_media"] = float(danos.mean()); resumen["danos_mediana"] = float(d
 resumen["danos_pos_mediana"] = float(positivos.median()); resumen["danos_max"] = float(danos.max())
 resumen["pct_alto_sobre_informados"] = float(100 * (danos > 250_000).mean())
 
-# A4. Boxplots de magnitud (viento y granizo por separado por tener unidades distintas).
+# A4. Boxplots de magnitud y duración
 viento = df.loc[df["MAGNITUDE_TYPE"].isin(pp.TIPOS_MAGNITUD_VIENTO), "MAGNITUDE"].dropna()
 granizo = df.loc[df["EVENT_TYPE"].isin(["HAIL", "MARINE HAIL"]), "MAGNITUDE"].dropna()
 fig, ax = plt.subplots(1, 3, figsize=(11, 4))
@@ -100,7 +96,7 @@ resumen["viento_desc"] = viento.describe().round(2).to_dict()
 resumen["granizo_desc"] = granizo.describe().round(2).to_dict()
 resumen["duracion_mediana"] = float(dur.median()); resumen["duracion_max_dias"] = float(dur.max() / 1440)
 
-# A5. Matriz de correlación entre variables numéricas (Spearman, robusta a valores extremos).
+# A5. Matriz de correlación (Spearman)
 num = pd.DataFrame({
     "fallecidos": df["MORTALIDAD"], "heridos": df["HERIDOS"],
     "daños_prop": df["DANOS_PROPIEDAD_USD"], "daños_cult": df["DANOS_CULTIVOS_USD"],
@@ -114,7 +110,7 @@ plt.title("Correlación de Spearman entre variables numéricas")
 guardar("A5_matriz_correlacion.png")
 resumen["corr"] = corr.round(2).to_dict()
 
-# A6. Patrón temporal: registros por mes y por hora de inicio.
+# A6. Patrón temporal
 hora = (pd.to_numeric(crudo["BEGIN_TIME"], errors="coerce") // 100)
 fig, ax = plt.subplots(1, 2, figsize=(11, 4))
 mes = df["MES"].value_counts().sort_index()
@@ -133,7 +129,7 @@ ax[1].set_xlabel("Hora"); ax[1].set_xticks(range(0, 24, 2))
 guardar("A6_patron_temporal.png")
 resumen["hora_pico"] = int(h.idxmax()); resumen["hora_min"] = int(h.idxmin())
 
-# Tabla de estadísticos descriptivos para el texto.
+# Estadísticos descriptivos
 desc = num[["fallecidos", "heridos", "daños_prop", "magnitud", "duración"]].describe().T.round(2)
 desc.to_csv(args.salida / "estadisticos_descriptivos.csv")
 resumen["describe"] = desc.to_dict()

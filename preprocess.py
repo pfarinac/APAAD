@@ -1,8 +1,4 @@
-"""Práctica 2 APAAD (NOAA Storm Events). Tarea 1, segunda parte: preprocesado y exportación.
-
-Limpia y transforma los datos del CSV y los exporta a noaa_storm_events.json (un documento
-por línea) para cargarlos en MongoDB. El análisis exploratorio está en analisis_exploratorio.py.
-"""
+"""Práctica 2 APAAD (NOAA Storm Events). Tarea 1: preprocesado y exportación a JSON para MongoDB."""
 import argparse
 import json
 from pathlib import Path
@@ -11,7 +7,6 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 
-# Lectura del CSV y constantes compartidas con el análisis exploratorio
 from analisis_exploratorio import CARPETA, DATASETS, TIPOS_MAGNITUD_VIENTO, cargar_datos
 
 
@@ -20,7 +15,6 @@ def preprocesar(df):
     print("\n=== 2. Limpieza y transformación ===")
 
     # Descartar ID/tipo ausente o ID repetido
-    # (EVENT_ID es la clave de cada registro y será el _id en MongoDB, así que no puede faltar ni repetirse)
     tipo = df["EVENT_TYPE"].astype("string").str.strip().str.upper()
     sin_clave = df["EVENT_ID"].isna() | tipo.fillna("").eq("")
     duplicados = df.loc[~sin_clave, "EVENT_ID"].duplicated().sum()
@@ -31,7 +25,6 @@ def preprocesar(df):
     # extraer el traspaso antes de retirar las columnas casi vacías.
     es_tornado = tipo.loc[df.index].eq("TORNADO")
     tiene_continuacion = df["TOR_OTHER_CZ_STATE"].astype("string").fillna("").str.strip().ne("")
-    # np.where anidado: si no es tornado -> "No aplica"; si es tornado -> "Sí" o "No" según la continuación
     df["TRASPASO"] = np.where(
         ~es_tornado, "No aplica",
         np.where(tiene_continuacion, "Sí", "No"),
@@ -44,7 +37,6 @@ def preprocesar(df):
     df = df.drop(columns=cols_eliminar)
 
     # Categoría especial para la fuente; los nulos de campos específicos se conservan.
-    # Un texto vacío cuenta como nulo, por eso se cambia "" por pd.NA antes de contar
     df["SOURCE"] = df["SOURCE"].astype("string").str.strip().replace("", pd.NA)
     print(f"Fuentes sustituidas por DESCONOCIDO: {df['SOURCE'].isna().sum()}")
     df["SOURCE"] = df["SOURCE"].fillna("Desconocido")
@@ -53,37 +45,31 @@ def preprocesar(df):
     # Víctimas totales = directas + indirectas
     df["MORTALIDAD"] = df["DEATHS_DIRECT"] + df["DEATHS_INDIRECT"]
     df["HERIDOS"] = df["INJURIES_DIRECT"] + df["INJURIES_INDIRECT"]
-    # True si hay al menos un importe de daños; distingue un 0 informado de un dato ausente
+    # Distingue un 0 informado de un dato ausente
     df["DANOS_REPORTADOS"] = df["DANOS_USD"].notna()
 
     # Limpieza de texto y recodificación de tipo de zona.
     for col_txt in ["EVENT_TYPE", "STATE", "CZ_NAME", "WFO", "SOURCE", "CZ_TYPE"]:
         df[col_txt] = df[col_txt].astype("string").str.strip().str.upper().replace("", pd.NA)
-    # r"\s+" es cualquier grupo de espacios, tabuladores o saltos de línea: se deja en un solo espacio
     df["EVENT_NARRATIVE"] = df["EVENT_NARRATIVE"].fillna(
         "").str.replace(r"\s+", " ", regex=True).str.strip()
     # Algunos registros traen el tipo de zona como 5 en vez de Z
     df["CZ_TYPE"] = df["CZ_TYPE"].replace({"5": "Z"})
 
     # Agrupación de daños y tipos, escala ordinal y región del script original.
-    # pd.cut discretiza: (-1, 0] Sin daños, (0, 10.000] Bajo, (10.000, 250.000] Medio, más de 250.000 Alto.
-    # Si no hay importe, el nivel queda vacío.
     df["NIVEL_DANO"] = pd.cut(
         df["DANOS_USD"], bins=[-1, 0, 10_000, 250_000, np.inf],
         labels=["Sin daños", "Bajo", "Medio", "Alto"],
     )
     df["MACRO_EVENTO"] = df["EVENT_TYPE"].apply(agrupar_evento)
-    # Codificación ordinal de la escala EF. EFU (intensidad desconocida) no está en el mapa y queda vacío.
+    # Codificación ordinal de la escala EF (EFU queda vacío)
     mapa_ef = {"EF0": 0, "EF1": 1, "EF2": 2, "EF3": 3, "EF4": 4, "EF5": 5}
     df["ESCALA_EF_COD"] = df["TOR_F_SCALE"].map(mapa_ef)
-    # Los estados que no están en REGIONES (áreas marinas, territorios) quedan sin región
     df["REGION"] = df["STATE"].map(ESTADO_A_REGION)
-    # La unidad depende del fenómeno: nudos para viento y pulgadas para granizo
     df["UNIDAD_MAGNITUD"] = pd.Series(pd.NA, index=df.index, dtype="string")
     df.loc[df["MAGNITUDE_TYPE"].isin(TIPOS_MAGNITUD_VIENTO), "UNIDAD_MAGNITUD"] = "nudos"
     df.loc[df["EVENT_TYPE"].isin(["HAIL", "MARINE HAIL"]), "UNIDAD_MAGNITUD"] = "pulgadas"
 
-    # Cuántos de los dos importes (propiedad y cultivos) tiene cada registro: 0, 1 o 2
     componentes = df[["DANOS_PROPIEDAD_USD", "DANOS_CULTIVOS_USD"]].notna().sum(axis=1)
     print(f"Daños sin importe informado: {componentes.eq(0).sum()}")
     print(f"Daños con un solo componente informado: {componentes.eq(1).sum()}")
@@ -125,28 +111,25 @@ REGIONES = {
     "Oeste": ["ALASKA", "ARIZONA", "CALIFORNIA", "COLORADO", "HAWAII", "IDAHO", "MONTANA",
               "NEVADA", "NEW MEXICO", "OREGON", "UTAH", "WASHINGTON", "WYOMING"],
 }
-# Diccionario inverso, estado -> región, para usarlo con map
 ESTADO_A_REGION = {e: r for r, estados in REGIONES.items() for e in estados}
 
 
 def preparar_fechas(df):
-    # Formato de NOAA, por ejemplo 15-JAN-26 11:00:00. Lo que no se pueda leer queda como NaT (errors="coerce")
+    # Formato de NOAA: 15-JAN-26 11:00:00
     formato = "%d-%b-%y %H:%M:%S"
     inicio_local = pd.to_datetime(df["BEGIN_DATE_TIME"], format=formato, errors="coerce")
     fin_local = pd.to_datetime(df["END_DATE_TIME"], format=formato, errors="coerce")
     zona = df["CZ_TIMEZONE"].str.strip().str.upper()
     # NOAA indica el desfase en el código de la zona. GST10 corresponde a Guam (UTC+10).
-    # La expresión regular coge el número del final del código: EST-5 -> -5, CST-6 -> -6
     horas = zona.str.extract(r"([+-]\d{1,2})$", expand=False).replace({None: pd.NA})
     horas = pd.to_numeric(horas.mask(zona.eq("GST10"), 10), errors="coerce")
     desfase = pd.to_timedelta(horas, unit="h")
-    # Hora UTC = hora local - desfase. Ej.: 11:00 en EST-5 son 16:00 UTC
+    # Hora UTC = hora local - desfase
     df["INICIO_UTC"] = (inicio_local - desfase).dt.tz_localize("UTC")
     df["FIN_UTC"] = (fin_local - desfase).dt.tz_localize("UTC")
-    # Año y mes con la hora local, para que los recuentos mensuales coincidan con los del CSV
+    # Año y mes locales, como en el CSV
     df["ANIO"] = inicio_local.dt.year
     df["MES"] = inicio_local.dt.month
-    # Duración en minutos; si sale negativa (fin antes que inicio) se deja vacía
     minutos = (fin_local - inicio_local).dt.total_seconds() / 60
     df["DURACION_MIN"] = minutos.where(minutos >= 0)
     df["ZONA_NOAA"] = zona
@@ -157,14 +140,13 @@ def preparar_fechas(df):
 
 # 4. Exportación a MongoDB
 def fecha_json(fecha):
-    # {"$date": ...} es JSON extendido: mongoimport lo guarda como fecha BSON y no como texto
+    # JSON extendido para que MongoDB lo guarde como fecha
     return {"$date": fecha.strftime("%Y-%m-%dT%H:%M:%SZ")} if pd.notna(fecha) else None
 
 
 def documento(row):
     # Se conserva un documento por evento y los cuatro bloques de Diego.
-    # A partir de aquí solo añadimos un campo si tiene valor (pd.notna),
-    # así los nulos no aparecen en MongoDB y el documento solo tiene lo que se sabe del evento.
+    # Solo se añaden los campos que tienen valor
     doc = {
         "_id": int(row.EVENT_ID),
         "episode_id": None if pd.isna(row.EPISODE_ID) else int(row.EPISODE_ID),
@@ -201,7 +183,7 @@ def documento(row):
     if pd.notna(row.CZ_FIPS):
         localizacion["cz_fips"] = str(row.CZ_FIPS).strip().zfill(3)
     if pd.notna(row.BEGIN_LAT) and pd.notna(row.BEGIN_LON):
-        # Punto GeoJSON: el orden es [longitud, latitud], al revés de lo habitual
+        # GeoJSON: [longitud, latitud]
         if -90 <= row.BEGIN_LAT <= 90 and -180 <= row.BEGIN_LON <= 180:
             localizacion["coordenadas"] = {
                 "type": "Point",
@@ -229,7 +211,7 @@ def documento(row):
         impacto["mortalidad"] = int(row.MORTALIDAD)
     if pd.notna(row.HERIDOS):
         impacto["heridos"] = int(row.HERIDOS)
-    # Si no hay ningún importe, se omiten los daños y el nivel (no ponemos un 0 falso)
+    # Sin importe no se ponen daños ni nivel
     if row.DANOS_REPORTADOS:
         impacto["danos_usd"] = float(row.DANOS_USD)
         if pd.notna(row.DANOS_PROPIEDAD_USD):
@@ -245,7 +227,7 @@ def exportar(df, destino):
     with TemporaryDirectory(dir=destino.parent) as carpeta_temporal:
         temporal = Path(carpeta_temporal) / destino.name
         with temporal.open("w", encoding="utf-8") as salida:
-            # Un documento por línea (JSON Lines): mongoimport lo lee sin --jsonArray
+            # Un documento por línea (JSON Lines)
             for row in df.itertuples(index=False):
                 texto = json.dumps(documento(row), ensure_ascii=False, allow_nan=False, separators=(",", ":"))
                 salida.write(texto + "\n")
