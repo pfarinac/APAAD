@@ -10,9 +10,10 @@ matplotlib.use("Agg")  # sin ventana: solo guardamos los PNG
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# Reutilizamos las funciones de preprocess.py para que las cifras coincidan con la memoria.
-# preprocess.py está en la carpeta de arriba (este script va aparte, en apendice_eda/)
+# Reutilizamos las funciones de analisis_exploratorio.py y preprocess.py para que las cifras coincidan con la memoria.
+# Esos scripts están en la carpeta de arriba (este script va aparte, en apendice_eda/)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import analisis_exploratorio as ae
 import preprocess as pp
 
 ap = argparse.ArgumentParser()
@@ -29,10 +30,7 @@ def guardar(nombre):
     plt.close()
 
 # Datos en bruto (antes de limpiar) y datos ya preprocesados.
-crudo = pp.leer_csv(args.datasets)
-crudo["DANOS_PROPIEDAD_USD"] = crudo["DAMAGE_PROPERTY"].apply(pp.parsear_danos)
-crudo["DANOS_CULTIVOS_USD"] = crudo["DAMAGE_CROPS"].apply(pp.parsear_danos)
-crudo["DANOS_USD"] = crudo[["DANOS_PROPIEDAD_USD", "DANOS_CULTIVOS_USD"]].sum(axis=1, min_count=1)
+crudo = ae.cargar_datos(args.datasets)
 df = pp.preprocesar(crudo.copy())
 
 # A1. Porcentaje de nulos por columna (solo las que tienen alguno).
