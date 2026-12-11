@@ -1,0 +1,63 @@
+Archivos NOAA: StormEvents_details-ftp_v1.0_d2026_c20261119.csv
+
+=== 1. Análisis exploratorio ===
+Filas: 63151 | Columnas del CSV: 51
+                       tipo  nulos  % nulos
+CATEGORY            float64  63143    99.99
+TOR_OTHER_WFO           str  62942    99.67
+TOR_OTHER_CZ_FIPS   float64  62942    99.67
+TOR_OTHER_CZ_STATE      str  62942    99.67
+TOR_OTHER_CZ_NAME       str  62942    99.67
+TOR_WIDTH           float64  61757    97.79
+TOR_LENGTH          float64  61757    97.79
+TOR_F_SCALE             str  61757    97.79
+FLOOD_CAUSE             str  57450    90.97
+MAGNITUDE_TYPE          str  34702    54.95
+MAGNITUDE           float64  27170    43.02
+BEGIN_AZIMUTH           str  22934    36.32
+BEGIN_LOCATION          str  22934    36.32
+END_RANGE           float64  22934    36.32
+BEGIN_RANGE         float64  22934    36.32
+END_AZIMUTH             str  22934    36.32
+BEGIN_LON           float64  22934    36.32
+BEGIN_LAT           float64  22934    36.32
+END_LOCATION            str  22934    36.32
+END_LON             float64  22934    36.32
+END_LAT             float64  22934    36.32
+DAMAGE_CROPS            str  15895    25.17
+DAMAGE_PROPERTY         str  14668    23.23
+EVENT_NARRATIVE         str   9305    14.73
+CZ_TIMEZONE             str      0     0.00
+WFO                     str      0     0.00
+BEGIN_DATE_TIME         str      0     0.00
+YEAR                  int64      0     0.00
+STATE_FIPS           string      0     0.00
+STATE                   str      0     0.00
+EVENT_ID              Int64      0     0.00
+EPISODE_ID            Int64      0     0.00
+END_TIME              int64      0     0.00
+END_DAY               int64      0     0.00
+END_YEARMONTH         int64      0     0.00
+BEGIN_TIME            int64      0     0.00
+BEGIN_DAY             int64      0     0.00
+BEGIN_YEARMONTH       int64      0     0.00
+CZ_NAME                 str      0     0.00
+CZ_FIPS              string      0     0.00
+CZ_TYPE                 str      0     0.00
+EVENT_TYPE              str      0     0.00
+MONTH_NAME              str      0     0.00
+DEATHS_DIRECT         int64      0     0.00
+INJURIES_INDIRECT     int64      0     0.00
+END_DATE_TIME           str      0     0.00
+INJURIES_DIRECT       int64      0     0.00
+DEATHS_INDIRECT       int64      0     0.00
+SOURCE                  str      0     0.00
+EPISODE_NARRATIVE       str      0     0.00
+DATA_SOURCE             str      0     0.00
+
+Posibles valores extremos por rango intercuartílico
+Daños informados (USD): n=49335, Q1=0.00, mediana=0.00, Q3=500.00, límites=[-750.00, 1250.00], extremos=8931 (18.1%)
+Magnitud del viento (nudos): n=28449, Q1=50.00, mediana=52.00, Q3=56.00, límites=[41.00, 65.00], extremos=3687 (13.0%)
+Magnitud del granizo (pulgadas): n=7532, Q1=1.00, mediana=1.00, Q3=1.75, límites=[-0.12, 2.88], extremos=176 (2.3%)
+Heridos directos: n=63151, Q1=0.00, mediana=0.00, Q3=0.00, límites=[0.00, 0.00], extremos=267 (0.4%)
+Fallecidos directos: n=63151, Q1=0.00, mediana=0.00, Q3=0.00, límites=[0.00, 0.00], extremos=243 (0.4%)

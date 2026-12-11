@@ -1,0 +1,26 @@
+Archivos NOAA: StormEvents_details-ftp_v1.0_d2026_c20261119.csv
+
+=== 2. Limpieza y transformación ===
+Filas descartadas por ID/tipo ausente: 0
+Filas descartadas por ID duplicado: 0
+Tornados sin continuación registrada: 1185
+Tornados con continuación registrada: 209
+Nulos en las columnas de continuación retiradas:
+TOR_OTHER_WFO         62942
+TOR_OTHER_CZ_STATE    62942
+TOR_OTHER_CZ_FIPS     62942
+TOR_OTHER_CZ_NAME     62942
+Fuentes sustituidas por DESCONOCIDO: 0
+Celdas de víctimas ausentes: 0
+Daños sin importe informado: 13816
+Daños con un solo componente informado: 2931
+Daños con ambos componentes informados: 46404
+Importe disponible igual a cero: 36368
+Localizaciones sin región asignada: 2944
+Eventos MARINE clasificados como Marino y Costero: 2587
+Zonas sin desfase interpretable: 0
+Fechas UTC ausentes (inicio, fin): 0, 0
+Duraciones negativas omitidas: 0
+
+=== 3. Exportación ===
+63151 documentos en noaa_storm_events.json

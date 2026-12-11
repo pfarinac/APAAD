@@ -1,0 +1,58 @@
+{
+  "origen": "MongoDB noaa_p2.eventos",
+  "etiqueta": "con_danos (danos_usd > 0)",
+  "variables": [
+    "evento.tipo",
+    "evento.fuente",
+    "localizacion.estado",
+    "localizacion.cz_type",
+    "magnitud",
+    "log_duracion"
+  ],
+  "filas_periodo": 63151,
+  "filas_con_ambos_importes": 46404,
+  "filas_excluidas_por_cobertura": 16747,
+  "filas_entrenamiento_excluidas_por_episodio_compartido": 0,
+  "entrenamiento_enero_mayo": {
+    "filas": 22969,
+    "positivos": 3866
+  },
+  "prueba_junio_agosto": {
+    "filas": 23435,
+    "positivos": 7312
+  },
+  "referencia_clase_mayoritaria": {
+    "exactitud": 0.6879880520588862,
+    "precision": 0.0,
+    "sensibilidad": 0.0,
+    "f1": 0.0,
+    "precision_promedio_ap": 0.3120119479411137,
+    "matriz_confusion": [
+      [
+        16123,
+        0
+      ],
+      [
+        7312,
+        0
+      ]
+    ]
+  },
+  "regresion_logistica": {
+    "exactitud": 0.8445487518668658,
+    "precision": 0.7621837930541661,
+    "sensibilidad": 0.7293490153172867,
+    "f1": 0.7454049898665176,
+    "precision_promedio_ap": 0.8083432695877963,
+    "matriz_confusion": [
+      [
+        14459,
+        1664
+      ],
+      [
+        1979,
+        5333
+      ]
+    ]
+  }
+}

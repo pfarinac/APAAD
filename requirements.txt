@@ -1,0 +1,8 @@
+numpy==1.26.4
+pandas==2.2.2
+pymongo==4.11.3
+scikit-learn==1.6.1
+joblib==1.4.2
+matplotlib
+seaborn
+jupyter

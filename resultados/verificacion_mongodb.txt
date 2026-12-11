@@ -1,0 +1,54 @@
+2026-12-11T17:09:00.559+0100	connected to: mongodb://127.0.0.1:27027/noaa_p2
+2026-12-11T17:09:03.560+0100	[##########..............] noaa_p2.eventos	20.9MB/47.8MB (43.8%)
+2026-12-11T17:09:06.559+0100	[#####################...] noaa_p2.eventos	42.4MB/47.8MB (88.8%)
+2026-12-11T17:09:07.784+0100	[########################] noaa_p2.eventos	47.8MB/47.8MB (100.0%)
+2026-12-11T17:09:07.784+0100	63151 document(s) imported successfully. 0 document(s) failed to import.
+{
+  base: 'noaa_p2',
+  coleccion: 'eventos',
+  esperados: 63151,
+  documentos: 63151,
+  fechas_inicio_bson: 63151,
+  fechas_fin_bson: 63151,
+  danos_sin_informar: 13816,
+  marinos: 2587,
+  ejemplo: {
+    _id: 1318326,
+    episode_id: 211026,
+    tiempo: {
+      inicio: ISODate('2026-02-20T16:00:00.000Z'),
+      fin: ISODate('2026-02-21T03:00:00.000Z'),
+      anio: 2026,
+      mes: 2,
+      duracion_min: 660,
+      zona_noaa: 'EST-5'
+    },
+    localizacion: {
+      estado: 'WEST VIRGINIA',
+      cz_type: 'Z',
+      zona: 'HARRISON',
+      wfo: 'RLX',
+      region: 'Sur',
+      state_fips: '54',
+      cz_fips: '031'
+    },
+    evento: {
+      tipo: 'STRONG WIND',
+      macro_categoria: 'Convectivo y Viento',
+      fuente: 'ASOS',
+      traspaso: 'No aplica',
+      tipo_magnitud: 'MG',
+      magnitud: 42,
+      unidad_magnitud: 'nudos'
+    },
+    impacto: {
+      danos_reportados: true,
+      mortalidad: 0,
+      heridos: 0,
+      danos_usd: 5000,
+      danos_propiedad_usd: 5000,
+      danos_cultivos_usd: 0,
+      nivel_dano: 'Bajo'
+    }
+  }
+}

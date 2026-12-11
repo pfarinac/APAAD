@@ -1,0 +1,207 @@
+{
+  "regiones": [
+    {
+      "_id": "Oeste",
+      "eventos": 6976,
+      "fallecidos": 280,
+      "heridos": 156,
+      "danos_usd": 3467464400,
+      "danos_altos": 89
+    },
+    {
+      "_id": "Medio Oeste",
+      "eventos": 21032,
+      "fallecidos": 66,
+      "heridos": 559,
+      "danos_usd": 2017711250,
+      "danos_altos": 174
+    },
+    {
+      "_id": "Sur",
+      "eventos": 25790,
+      "fallecidos": 155,
+      "heridos": 974,
+      "danos_usd": 457963520,
+      "danos_altos": 162
+    },
+    {
+      "_id": "Noreste",
+      "eventos": 6409,
+      "fallecidos": 25,
+      "heridos": 30,
+      "danos_usd": 106647260,
+      "danos_altos": 36
+    }
+  ],
+  "meses": [
+    {
+      "eventos": 6974,
+      "fallecidos": 111,
+      "anio": 2026,
+      "mes": 1
+    },
+    {
+      "eventos": 4159,
+      "fallecidos": 43,
+      "anio": 2026,
+      "mes": 2
+    },
+    {
+      "eventos": 7440,
+      "fallecidos": 41,
+      "anio": 2026,
+      "mes": 3
+    },
+    {
+      "eventos": 7100,
+      "fallecidos": 34,
+      "anio": 2026,
+      "mes": 4
+    },
+    {
+      "eventos": 6015,
+      "fallecidos": 26,
+      "anio": 2026,
+      "mes": 5
+    },
+    {
+      "eventos": 11090,
+      "fallecidos": 91,
+      "anio": 2026,
+      "mes": 6
+    },
+    {
+      "eventos": 11884,
+      "fallecidos": 110,
+      "anio": 2026,
+      "mes": 7
+    },
+    {
+      "eventos": 8489,
+      "fallecidos": 99,
+      "anio": 2026,
+      "mes": 8
+    }
+  ],
+  "mayoresDanos": [
+    {
+      "_id": 1317872,
+      "tipo": "FLASH FLOOD",
+      "estado": "HAWAII",
+      "usd": 1010000000,
+      "propiedad_usd": 1000000000,
+      "cultivos_usd": 10000000
+    },
+    {
+      "_id": 1376918,
+      "tipo": "WILDFIRE",
+      "estado": "WASHINGTON",
+      "usd": 700000000,
+      "propiedad_usd": 700000000,
+      "cultivos_usd": 0
+    },
+    {
+      "_id": 1335879,
+      "tipo": "TROPICAL STORM",
+      "estado": "GUAM",
+      "usd": 436500000,
+      "propiedad_usd": 434500000,
+      "cultivos_usd": 2000000
+    },
+    {
+      "_id": 1332104,
+      "tipo": "HAIL",
+      "estado": "MISSOURI",
+      "usd": 317800000,
+      "propiedad_usd": 314900000,
+      "cultivos_usd": 2900000
+    },
+    {
+      "_id": 1370032,
+      "tipo": "FLASH FLOOD",
+      "estado": "TEXAS",
+      "usd": 150000000,
+      "propiedad_usd": 150000000,
+      "cultivos_usd": 0
+    }
+  ],
+  "tornados": [
+    {
+      "registros": 440,
+      "fallecidos": 0,
+      "heridos": 5,
+      "escala": "EF0",
+      "traspaso": "No"
+    },
+    {
+      "registros": 57,
+      "fallecidos": 0,
+      "heridos": 0,
+      "escala": "EF0",
+      "traspaso": "Sí"
+    },
+    {
+      "registros": 478,
+      "fallecidos": 1,
+      "heridos": 58,
+      "escala": "EF1",
+      "traspaso": "No"
+    },
+    {
+      "registros": 117,
+      "fallecidos": 0,
+      "heridos": 3,
+      "escala": "EF1",
+      "traspaso": "Sí"
+    },
+    {
+      "registros": 54,
+      "fallecidos": 3,
+      "heridos": 45,
+      "escala": "EF2",
+      "traspaso": "No"
+    },
+    {
+      "registros": 17,
+      "fallecidos": 1,
+      "heridos": 8,
+      "escala": "EF2",
+      "traspaso": "Sí"
+    },
+    {
+      "registros": 11,
+      "fallecidos": 5,
+      "heridos": 116,
+      "escala": "EF3",
+      "traspaso": "No"
+    },
+    {
+      "registros": 11,
+      "fallecidos": 3,
+      "heridos": 49,
+      "escala": "EF3",
+      "traspaso": "Sí"
+    },
+    {
+      "registros": 1,
+      "fallecidos": 0,
+      "heridos": 1,
+      "escala": "EF4",
+      "traspaso": "No"
+    },
+    {
+      "registros": 201,
+      "fallecidos": 0,
+      "heridos": 0,
+      "escala": "EFU",
+      "traspaso": "No"
+    },
+    {
+      "registros": 7,
+      "fallecidos": 0,
+      "heridos": 0,
+      "escala": "EFU",
+      "traspaso": "Sí"
+    }
+  ]
+}
