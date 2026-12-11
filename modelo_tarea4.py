@@ -1,12 +1,13 @@
 """Práctica 2 APAAD (NOAA Storm Events). Tarea 4 (opcional): modelo de aprendizaje.
 
-Entrena en Python un clasificador de daños altos leyendo los datos ya cargados en MongoDB
-(primero hay que ejecutar preprocess.py y cargar el JSON con mongo_p2.sh).
+Entrena en Python un clasificador que predice si un evento causará daños, leyendo los datos ya cargados en MongoDB
+(primero hay que ejecutar preprocess.py y cargar el JSON con carga_mongodb.py).
 """
 import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 
@@ -20,11 +21,11 @@ def evaluar_clasificador(modelo, entradas, etiquetas):
         f1_score, precision_score, recall_score,
     )
 
-    # predict da la clase (0/1); predict_proba la probabilidad de daño alto, que usa la AP
+    # predict da la clase (0/1); predict_proba la probabilidad de que haya daños, que usa la AP
     predicciones = modelo.predict(entradas)
     puntuaciones = modelo.predict_proba(entradas)[:, 1]
-    # exactitud: aciertos totales | precisión: de los marcados como daño alto, cuántos lo eran
-    # sensibilidad: de los daños altos reales, cuántos detecta | AP: resumen de la curva precisión-sensibilidad
+    # exactitud: aciertos totales | precisión: de los eventos marcados con daños, cuántos los tuvieron
+    # sensibilidad: de los eventos con daños reales, cuántos detecta | AP: resumen de la curva precisión-sensibilidad
     return {
         "exactitud": float(accuracy_score(etiquetas, predicciones)),
         "precision": float(precision_score(etiquetas, predicciones, zero_division=0)),
@@ -34,30 +35,33 @@ def evaluar_clasificador(modelo, entradas, etiquetas):
         "matriz_confusion": confusion_matrix(etiquetas, predicciones, labels=[0, 1]).tolist(),
     }
 
-
 def entrenar_modelo(uri, salida):
-    """Tarea 4: clasifica daños altos a partir de eventos almacenados en MongoDB."""
-    # Los import van aquí para que el preprocesado normal no necesite sklearn ni pymongo
+    """Tarea 4: predice si un evento causará daños a partir de eventos almacenados en MongoDB."""
     from joblib import dump
     from pymongo import MongoClient
+    from sklearn.compose import make_column_transformer
     from sklearn.dummy import DummyClassifier
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
-    from sklearn.preprocessing import OneHotEncoder
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-    # Variables que se conocen al registrar el evento (no usamos el importe, que es lo que se quiere predecir)
-    variables = ["evento.tipo", "localizacion.estado", "localizacion.cz_type"]
-    # Mismo umbral que el nivel de daño Alto de la Tarea 1
-    umbral = 250_000
+    # Variables que describen el evento (no usamos los importes, que es lo que se quiere predecir,
+    # ni las víctimas, que dependen de las mismas consecuencias)
+    categoricas = ["evento.tipo", "evento.fuente", "localizacion.estado", "localizacion.cz_type"]
+    numericas = ["magnitud", "log_duracion"]
+    variables = categoricas + numericas
     periodo = {"tiempo.anio": 2026, "tiempo.mes": {"$gte": 1, "$lte": 8}}
-    # $type "number": solo eventos con los dos importes informados; sin ellos no sabemos si el daño fue alto
+    # $type "number": solo eventos con los dos importes informados; si falta alguno no sabemos
+    # con seguridad si hubo daños
     filtro = {
         **periodo,
         "impacto.danos_propiedad_usd": {"$type": "number"},
         "impacto.danos_cultivos_usd": {"$type": "number"},
     }
     # Proyección: solo traemos de MongoDB los campos que hacen falta
-    campos = dict.fromkeys(variables + ["tiempo.mes", "episode_id", "impacto.danos_usd"], 1)
+    campos = dict.fromkeys(categoricas + [
+        "evento.magnitud", "tiempo.duracion_min", "tiempo.mes", "episode_id", "impacto.danos_usd",
+    ], 1)
     campos["_id"] = 0
 
     # Leemos los documentos de MongoDB con pymongo y json_normalize los aplana en columnas
@@ -71,8 +75,15 @@ def entrenar_modelo(uri, salida):
     if datos.empty:
         raise SystemExit("No hay datos de enero a agosto de 2026 con ambos importes. Carga MongoDB primero.")
 
-    # El importe solo define la etiqueta y queda fuera de las variables del modelo.
-    datos["dano_alto"] = datos["impacto.danos_usd"].gt(umbral)
+    # Etiqueta: 1 si el evento causó daños (más de 0 USD). El importe solo sirve para construirla.
+    datos["con_danos"] = datos["impacto.danos_usd"].gt(0)
+    # Faltantes: los eventos sin magnitud (inundaciones, tornados...) se quedan con 0.
+    # La duración es muy asimétrica, así que usamos su logaritmo (log(1 + minutos)).
+    magnitud = datos["evento.magnitud"] if "evento.magnitud" in datos else pd.Series(0.0, index=datos.index)
+    datos["magnitud"] = magnitud.fillna(0)
+    datos["log_duracion"] = np.log1p(datos["tiempo.duracion_min"].fillna(0).clip(lower=0))
+    datos[categoricas] = datos[categoricas].fillna("DESCONOCIDO")
+
     # Partición temporal: entrenamos con enero-mayo y probamos con junio-agosto,
     # como si el modelo se usara después con eventos nuevos
     prueba = datos.loc[datos["tiempo.mes"].ge(6)]
@@ -83,29 +94,31 @@ def entrenar_modelo(uri, salida):
     comunes = candidatos_entreno["episode_id"].isin(episodios_prueba)
     entreno = candidatos_entreno.loc[~comunes]
 
-    y_entreno = entreno["dano_alto"].astype(int)
-    y_prueba = prueba["dano_alto"].astype(int)
+    y_entreno = entreno["con_danos"].astype(int)
+    y_prueba = prueba["con_danos"].astype(int)
     if y_entreno.nunique() != 2 or y_prueba.nunique() != 2:
         raise SystemExit("El entrenamiento y la prueba necesitan ejemplos de las dos clases.")
 
     x_entreno, x_prueba = entreno[variables], prueba[variables]
-    # One-hot: una columna 0/1 por categoría. handle_unknown="ignore" evita un error si en la
-    # prueba aparece un estado o tipo que no estaba en el entrenamiento.
-    # class_weight="balanced": da más peso a la clase rara (daño alto, menos del 1 %) en vez
-    # de hacer undersampling u oversampling.
-    # El pipeline hace que el encoder se ajuste solo con el entrenamiento.
+    # One-Hot Encoding para las categóricas (no tienen orden); handle_unknown="ignore" evita un
+    # error si en la prueba aparece una categoría nueva. Las numéricas se estandarizan
+    # (media 0 y desviación 1) para que la escala no pese en la regresión logística.
+    # El pipeline hace que el encoder y el escalado se ajusten solo con el entrenamiento.
     modelo = make_pipeline(
-        OneHotEncoder(handle_unknown="ignore"),
-        LogisticRegression(class_weight="balanced", max_iter=1000),
+        make_column_transformer(
+            (OneHotEncoder(handle_unknown="ignore"), categoricas),
+            (StandardScaler(), numericas),
+        ),
+        LogisticRegression(max_iter=2000),
     )
-    # Referencia: siempre predice la clase mayoritaria (sin daño alto), para comparar
+    # Referencia: siempre predice la clase mayoritaria (sin daños), para comparar
     referencia = DummyClassifier(strategy="most_frequent")
     modelo.fit(x_entreno, y_entreno)
     referencia.fit(x_entreno, y_entreno)
 
     resultados = {
         "origen": f"MongoDB {nombre_coleccion}",
-        "daño_alto_si_supera_usd": umbral,
+        "etiqueta": "con_danos (danos_usd > 0)",
         "variables": variables,
         "filas_periodo": total_periodo,
         "filas_con_ambos_importes": len(datos),
@@ -114,10 +127,10 @@ def entrenar_modelo(uri, salida):
         "entrenamiento_enero_mayo": {"filas": len(entreno), "positivos": int(y_entreno.sum())},
         "prueba_junio_agosto": {"filas": len(prueba), "positivos": int(y_prueba.sum())},
         "referencia_clase_mayoritaria": evaluar_clasificador(referencia, x_prueba, y_prueba),
-        "regresion_logistica_balanceada": evaluar_clasificador(modelo, x_prueba, y_prueba),
+        "regresion_logistica": evaluar_clasificador(modelo, x_prueba, y_prueba),
     }
     # Se guarda el modelo entrenado (modelo_danos.joblib) para poder cargarlo después con joblib.load
-    dump({"modelo": modelo, "variables": variables, "umbral_dano_usd": umbral}, salida, compress=3)
+    dump({"modelo": modelo, "variables": variables}, salida, compress=3)
     print(json.dumps(resultados, ensure_ascii=False, indent=2, allow_nan=False))
 
 

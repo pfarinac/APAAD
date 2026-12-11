@@ -1,10 +1,13 @@
 {
   "origen": "MongoDB noaa_p2.eventos",
-  "daño_alto_si_supera_usd": 250000,
+  "etiqueta": "con_danos (danos_usd > 0)",
   "variables": [
     "evento.tipo",
+    "evento.fuente",
     "localizacion.estado",
-    "localizacion.cz_type"
+    "localizacion.cz_type",
+    "magnitud",
+    "log_duracion"
   ],
   "filas_periodo": 63151,
   "filas_con_ambos_importes": 46404,
@@ -12,43 +15,43 @@
   "filas_entrenamiento_excluidas_por_episodio_compartido": 0,
   "entrenamiento_enero_mayo": {
     "filas": 22969,
-    "positivos": 234
+    "positivos": 3866
   },
   "prueba_junio_agosto": {
     "filas": 23435,
-    "positivos": 171
+    "positivos": 7312
   },
   "referencia_clase_mayoritaria": {
-    "exactitud": 0.9927032216769789,
+    "exactitud": 0.6879880520588862,
     "precision": 0.0,
     "sensibilidad": 0.0,
     "f1": 0.0,
-    "precision_promedio_ap": 0.007296778323021122,
+    "precision_promedio_ap": 0.3120119479411137,
     "matriz_confusion": [
       [
-        23264,
+        16123,
         0
       ],
       [
-        171,
+        7312,
         0
       ]
     ]
   },
-  "regresion_logistica_balanceada": {
-    "exactitud": 0.9193087262641348,
-    "precision": 0.04879328436516264,
-    "sensibilidad": 0.543859649122807,
-    "f1": 0.08955223880597014,
-    "precision_promedio_ap": 0.09655775541686709,
+  "regresion_logistica": {
+    "exactitud": 0.8445487518668658,
+    "precision": 0.7621837930541661,
+    "sensibilidad": 0.7293490153172867,
+    "f1": 0.7454049898665176,
+    "precision_promedio_ap": 0.8083432695877963,
     "matriz_confusion": [
       [
-        21451,
-        1813
+        14459,
+        1664
       ],
       [
-        78,
-        93
+        1979,
+        5333
       ]
     ]
   }
